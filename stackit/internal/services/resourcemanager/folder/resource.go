@@ -165,7 +165,7 @@ func (r *folderResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 			"owner_email": schema.StringAttribute{
 				Description: descriptions["owner_email"],
-				Required:    true,
+				Optional:    true,
 			},
 			"creation_time": schema.StringAttribute{
 				Description: descriptions["creation_time"],
@@ -497,7 +497,11 @@ func toMembersPayload(model *ResourceModel) ([]resourcemanager.Member, error) {
 	}
 
 	if model.OwnerEmail.IsNull() {
-		return nil, fmt.Errorf("owner_email is null")
+		return []resourcemanager.Member{}, nil
+	}
+
+	if model.OwnerEmail.ValueString() == "" {
+		return nil, fmt.Errorf("owner_email is empty")
 	}
 
 	return []resourcemanager.Member{

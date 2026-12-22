@@ -221,12 +221,30 @@ func TestToCreatePayload(t *testing.T) {
 			isValid: true,
 		},
 		{
-			description: "no owner_email fails",
+			description: "no owner_email",
 			input: &ResourceModel{
 				Model: Model{
 					ContainerParentId: types.StringValue("pid"),
 					Name:              types.StringValue("name"),
 				},
+			},
+			inputLabels: &map[string]string{},
+			expected: &resourcemanager.CreateFolderPayload{
+				ContainerParentId: "pid",
+				Labels:            &map[string]string{},
+				Members:           []resourcemanager.Member{},
+				Name:              "name",
+			},
+			isValid: true,
+		},
+		{
+			description: "empty owner_email fails",
+			input: &ResourceModel{
+				Model: Model{
+					ContainerParentId: types.StringValue("pid"),
+					Name:              types.StringValue("name"),
+				},
+				OwnerEmail: types.StringValue(""),
 			},
 			inputLabels: &map[string]string{},
 			expected:    nil,
@@ -433,6 +451,16 @@ func TestToMembersPayload(t *testing.T) {
 			name: "empty model",
 			args: args{
 				model: &ResourceModel{},
+			},
+			want:    []resourcemanager.Member{},
+			wantErr: false,
+		},
+		{
+			name: "empty owner_email",
+			args: args{
+				model: &ResourceModel{
+					OwnerEmail: types.StringValue(""),
+				},
 			},
 			want:    nil,
 			wantErr: true,

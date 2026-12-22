@@ -43,11 +43,17 @@ var projectNameParentContainerIdUpdated = fmt.Sprintf("%s-updated", projectNameP
 var projectNameParentUUID = fmt.Sprintf("tf-acc-project-%s", acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum))
 var projectNameParentUUIDUpdated = fmt.Sprintf("%s-updated", projectNameParentUUID)
 
+var projectNameWithoutOwnerEmail = fmt.Sprintf("tf-acc-project-%s", acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum))
+var projectNameWithoutOwnerEmailUpdated = fmt.Sprintf("%s-updated", projectNameWithoutOwnerEmail)
+
 var folderNameParentContainerId = fmt.Sprintf("tf-acc-folder-%s", acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum))
 var folderNameParentContainerIdUpdated = fmt.Sprintf("%s-updated", folderNameParentContainerId)
 
 var folderNameParentUUID = fmt.Sprintf("tf-acc-folder-%s", acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum))
 var folderNameParentUUIDUpdated = fmt.Sprintf("%s-updated", folderNameParentUUID)
+
+var folderNameWithoutOwnerEmail = fmt.Sprintf("tf-acc-folder-%s", acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum))
+var folderNameWithoutOwnerEmailUpdated = fmt.Sprintf("%s-updated", folderNameWithoutOwnerEmail)
 
 var testConfigResourceProjectParentContainerId = config.Variables{
 	"name":                config.StringVariable(projectNameParentContainerId),
@@ -67,6 +73,12 @@ var testConfigResourceProjectParentUUID = config.Variables{
 	"labels":              defaultLabels,
 }
 
+var testConfigResourceProjectWithoutOwnerEmail = config.Variables{
+	"name":                config.StringVariable(projectNameWithoutOwnerEmail),
+	"parent_container_id": config.StringVariable(testutil.TestProjectParentUUID),
+	"labels":              defaultLabels,
+}
+
 var testConfigResourceFolderParentContainerId = config.Variables{
 	"name":                config.StringVariable(folderNameParentContainerId),
 	"owner_email":         config.StringVariable(testutil.TestProjectServiceAccountEmail),
@@ -77,6 +89,12 @@ var testConfigResourceFolderParentContainerId = config.Variables{
 var testConfigResourceFolderParentUUID = config.Variables{
 	"name":                config.StringVariable(folderNameParentUUID),
 	"owner_email":         config.StringVariable(testutil.TestProjectServiceAccountEmail),
+	"parent_container_id": config.StringVariable(testutil.TestProjectParentUUID),
+	"labels":              defaultLabels,
+}
+
+var testConfigResourceFolderWithoutOwnerEmail = config.Variables{
+	"name":                config.StringVariable(folderNameWithoutOwnerEmail),
 	"parent_container_id": config.StringVariable(testutil.TestProjectParentUUID),
 	"labels":              defaultLabels,
 }
@@ -98,6 +116,13 @@ func testConfigProjectNameParentUUIDUpdated() config.Variables {
 	return tempConfig
 }
 
+func testConfigProjectNameWithoutOwnerEmailUpdated() config.Variables {
+	tempConfig := make(config.Variables, len(testConfigResourceProjectWithoutOwnerEmail))
+	maps.Copy(tempConfig, testConfigResourceProjectWithoutOwnerEmail)
+	tempConfig["name"] = config.StringVariable(projectNameWithoutOwnerEmailUpdated)
+	return tempConfig
+}
+
 func testConfigFolderNameParentContainerIdUpdated() config.Variables {
 	tempConfig := make(config.Variables, len(testConfigResourceFolderParentContainerId))
 	maps.Copy(tempConfig, testConfigResourceFolderParentContainerId)
@@ -109,6 +134,13 @@ func testConfigFolderNameParentUUIDUpdated() config.Variables {
 	tempConfig := make(config.Variables, len(testConfigResourceFolderParentUUID))
 	maps.Copy(tempConfig, testConfigResourceFolderParentUUID)
 	tempConfig["name"] = config.StringVariable(folderNameParentUUIDUpdated)
+	return tempConfig
+}
+
+func testConfigFolderNameWithoutOwnerEmailUpdated() config.Variables {
+	tempConfig := make(config.Variables, len(testConfigResourceFolderWithoutOwnerEmail))
+	maps.Copy(tempConfig, testConfigResourceFolderWithoutOwnerEmail)
+	tempConfig["name"] = config.StringVariable(folderNameWithoutOwnerEmailUpdated)
 	return tempConfig
 }
 
@@ -280,6 +312,174 @@ func TestAccResourceManagerProjectParentUUID(t *testing.T) {
 	})
 }
 
+func TestAccResourceManagerProjectWithoutOwnerEmail(t *testing.T) {
+	testutil.PrintMetadata(t, testutil.AccTestMetadata{
+		ProductId: productId,
+	})
+
+	t.Logf("TestAccResourceManagerProjectWithoutOwnerEmail name: %s", testutil.ConvertConfigVariable(testConfigResourceProjectWithoutOwnerEmail["name"]))
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testutil.TestAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckDestroy,
+		Steps: []resource.TestStep{
+			// Create
+			{
+				ConfigVariables: testConfigResourceProjectWithoutOwnerEmail,
+				Config:          providerConfig + resourceProject,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "name", testutil.ConvertConfigVariable(testConfigResourceProjectWithoutOwnerEmail["name"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "parent_container_id", testutil.ConvertConfigVariable(testConfigResourceProjectWithoutOwnerEmail["parent_container_id"])),
+					resource.TestCheckResourceAttrPtr("stackit_resourcemanager_project.example", "owner_email", nil),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "container_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "project_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "owner_email"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "update_time"),
+				),
+			},
+			// Data Source
+			{
+				ConfigVariables: testConfigResourceProjectWithoutOwnerEmail,
+				Config: fmt.Sprintf(`
+                    %s
+                    %s
+
+                    data "stackit_resourcemanager_project" "example" {
+                        project_id = stackit_resourcemanager_project.example.project_id
+                    }
+                `, providerConfig, resourceProject),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_project.example", "name", testutil.ConvertConfigVariable(testConfigResourceProjectWithoutOwnerEmail["name"])),
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_project.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_project.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_project.example", "parent_container_id"),
+					resource.TestCheckResourceAttrPair("data.stackit_resourcemanager_project.example", "container_id", "stackit_resourcemanager_project.example", "container_id"),
+					resource.TestCheckResourceAttrPair("data.stackit_resourcemanager_project.example", "project_id", "stackit_resourcemanager_project.example", "project_id"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_project.example", "id"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_project.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_project.example", "update_time"),
+				),
+			},
+			// Import
+			{
+				ConfigVariables:   testConfigResourceProjectWithoutOwnerEmail,
+				ResourceName:      "stackit_resourcemanager_project.example",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateIdFunc: func(s *terraform.State) (string, error) {
+					return getImportIdFromID(s, "stackit_resourcemanager_project.example", "container_id")
+				},
+				ImportStateVerifyIgnore: []string{"owner_email", "parent_container_id"},
+			},
+			// Update
+			{
+				ConfigVariables: testConfigProjectNameWithoutOwnerEmailUpdated(),
+				Config:          providerConfig + resourceProject,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "name", testutil.ConvertConfigVariable(testConfigProjectNameWithoutOwnerEmailUpdated()["name"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "parent_container_id", testutil.ConvertConfigVariable(testConfigResourceProjectWithoutOwnerEmail["parent_container_id"])),
+					resource.TestCheckResourceAttrPtr("stackit_resourcemanager_project.example", "owner_email", nil),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "container_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "project_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "owner_email"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "update_time"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccResourceManagerProjectParentUUIDWithEmptyMember(t *testing.T) {
+	testutil.PrintMetadata(t, testutil.AccTestMetadata{
+		ProductId: productId,
+	})
+
+	t.Logf("TestAccResourceManagerProjectParentUUID name: %s", testutil.ConvertConfigVariable(testConfigResourceProjectParentUUID["name"]))
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testutil.TestAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckDestroy,
+		Steps: []resource.TestStep{
+			// Create
+			{
+				ConfigVariables: testConfigResourceProjectParentUUID,
+				Config:          providerConfig + resourceProject,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "name", testutil.ConvertConfigVariable(testConfigResourceProjectParentUUID["name"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "parent_container_id", testutil.ConvertConfigVariable(testConfigResourceProjectParentUUID["parent_container_id"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "owner_email", testutil.ConvertConfigVariable(testConfigResourceProjectParentUUID["owner_email"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "container_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "project_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "owner_email"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "update_time"),
+				),
+			},
+			// Data Source
+			{
+				ConfigVariables: testConfigResourceProjectParentUUID,
+				Config: fmt.Sprintf(`
+                    %s
+                    %s
+
+                    data "stackit_resourcemanager_project" "example" {
+                        project_id = stackit_resourcemanager_project.example.project_id
+                    }
+                `, providerConfig, resourceProject),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_project.example", "name", testutil.ConvertConfigVariable(testConfigResourceProjectParentUUID["name"])),
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_project.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_project.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_project.example", "parent_container_id"),
+					resource.TestCheckResourceAttrPair("data.stackit_resourcemanager_project.example", "container_id", "stackit_resourcemanager_project.example", "container_id"),
+					resource.TestCheckResourceAttrPair("data.stackit_resourcemanager_project.example", "project_id", "stackit_resourcemanager_project.example", "project_id"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_project.example", "id"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_project.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_project.example", "update_time"),
+				),
+			},
+			// Import
+			{
+				ConfigVariables:   testConfigResourceProjectParentUUID,
+				ResourceName:      "stackit_resourcemanager_project.example",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateIdFunc: func(s *terraform.State) (string, error) {
+					return getImportIdFromID(s, "stackit_resourcemanager_project.example", "container_id")
+				},
+				ImportStateVerifyIgnore: []string{"owner_email", "parent_container_id"},
+			},
+			// Update
+			{
+				ConfigVariables: testConfigProjectNameParentUUIDUpdated(),
+				Config:          providerConfig + resourceProject,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "name", testutil.ConvertConfigVariable(testConfigProjectNameParentUUIDUpdated()["name"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "parent_container_id", testutil.ConvertConfigVariable(testConfigResourceProjectParentUUID["parent_container_id"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "owner_email", testutil.ConvertConfigVariable(testConfigResourceProjectParentUUID["owner_email"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_project.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "container_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "project_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "owner_email"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_project.example", "update_time"),
+				),
+			},
+		},
+	})
+}
+
 func TestAccResourceManagerFolderContainerId(t *testing.T) {
 	testutil.PrintMetadata(t, testutil.AccTestMetadata{
 		ProductId: productId,
@@ -368,7 +568,7 @@ func TestAccResourceManagerFolderParentUUID(t *testing.T) {
 		ProductId: productId,
 	})
 
-	t.Logf("TestAccResourceManagerFolderParentUUID name: %s", testutil.ConvertConfigVariable(testConfigResourceFolderParentContainerId["name"]))
+	t.Logf("TestAccResourceManagerFolderParentUUID name: %s", testutil.ConvertConfigVariable(testConfigResourceFolderParentUUID["name"]))
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testutil.TestAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckDestroy,
@@ -432,6 +632,89 @@ func TestAccResourceManagerFolderParentUUID(t *testing.T) {
 					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "name", testutil.ConvertConfigVariable(testConfigFolderNameParentUUIDUpdated()["name"])),
 					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "parent_container_id", testutil.ConvertConfigVariable(testConfigFolderNameParentUUIDUpdated()["parent_container_id"])),
 					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "owner_email", testutil.ConvertConfigVariable(testConfigFolderNameParentUUIDUpdated()["owner_email"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "container_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "folder_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "owner_email"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "update_time"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccResourceManagerFolderWithoutParentEmail(t *testing.T) {
+	testutil.PrintMetadata(t, testutil.AccTestMetadata{
+		ProductId: productId,
+	})
+
+	t.Logf("TestAccResourceManagerFolderWithoutParentEmail name: %s", testutil.ConvertConfigVariable(testConfigResourceFolderWithoutOwnerEmail["name"]))
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testutil.TestAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckDestroy,
+		Steps: []resource.TestStep{
+			// Create
+			{
+				ConfigVariables: testConfigResourceFolderWithoutOwnerEmail,
+				Config:          providerConfig + resourceFolder,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "name", testutil.ConvertConfigVariable(testConfigResourceFolderWithoutOwnerEmail["name"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "parent_container_id", testutil.ConvertConfigVariable(testConfigResourceFolderWithoutOwnerEmail["parent_container_id"])),
+					resource.TestCheckResourceAttrPtr("stackit_resourcemanager_folder.example", "owner_email", nil),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "container_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "folder_id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "id"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "update_time"),
+				),
+			},
+			// Data Source
+			{
+				ConfigVariables: testConfigResourceFolderWithoutOwnerEmail,
+				Config: fmt.Sprintf(`
+					%s
+					%s
+	
+					data "stackit_resourcemanager_folder" "example" {
+						container_id = stackit_resourcemanager_folder.example.container_id
+					}
+				`, providerConfig, resourceFolder),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_folder.example", "name", testutil.ConvertConfigVariable(testConfigResourceFolderWithoutOwnerEmail["name"])),
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_folder.example", "labels.%", "1"),
+					resource.TestCheckResourceAttr("data.stackit_resourcemanager_folder.example", "labels.env", "prod"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_folder.example", "parent_container_id"),
+					resource.TestCheckResourceAttrPair("data.stackit_resourcemanager_folder.example", "container_id", "stackit_resourcemanager_folder.example", "container_id"),
+					resource.TestCheckResourceAttrPair("data.stackit_resourcemanager_folder.example", "project_id", "stackit_resourcemanager_folder.example", "project_id"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_folder.example", "id"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_folder.example", "creation_time"),
+					resource.TestCheckResourceAttrSet("data.stackit_resourcemanager_folder.example", "update_time"),
+				),
+			},
+			// Import
+			{
+				ConfigVariables:   testConfigResourceFolderWithoutOwnerEmail,
+				ResourceName:      "stackit_resourcemanager_folder.example",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateIdFunc: func(s *terraform.State) (string, error) {
+					return getImportIdFromID(s, "stackit_resourcemanager_folder.example", "container_id")
+				},
+				ImportStateVerifyIgnore: []string{"owner_email", "parent_container_id"},
+			},
+			// Update
+			{
+				ConfigVariables: testConfigFolderNameWithoutOwnerEmailUpdated(),
+				Config:          providerConfig + resourceFolder,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "name", testutil.ConvertConfigVariable(testConfigFolderNameWithoutOwnerEmailUpdated()["name"])),
+					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "parent_container_id", testutil.ConvertConfigVariable(testConfigFolderNameWithoutOwnerEmailUpdated()["parent_container_id"])),
+					resource.TestCheckResourceAttrPtr("stackit_resourcemanager_folder.example", "owner_email", nil),
 					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "labels.%", "1"),
 					resource.TestCheckResourceAttr("stackit_resourcemanager_folder.example", "labels.env", "prod"),
 					resource.TestCheckResourceAttrSet("stackit_resourcemanager_folder.example", "container_id"),
